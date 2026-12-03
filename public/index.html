@@ -12,6 +12,7 @@
     --fg: #33ff66;
     --dim: #1a8a3a;
     --faint: #0d4a1f;
+    --err: #ff6b5a;
     --font: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; }
@@ -22,6 +23,7 @@
     min-height: 100vh;
     padding: 40px 16px 32px;
     text-shadow: 0 0 6px rgba(51, 255, 102, .45);
+    cursor: text;
   }
   /* CRT scanlines, faint. */
   body::after {
@@ -30,18 +32,42 @@
   }
   main { max-width: 720px; margin: 0 auto; }
   pre { margin: 0; font: inherit; line-height: 1.15; }
-  .art { color: var(--fg); font-size: clamp(6px, 2.3vw, 15px); white-space: pre; overflow: hidden; }
-  .prompt { margin: 28px 0 8px; color: var(--dim); }
-  .prompt b { color: var(--fg); font-weight: normal; }
-  .cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: -.2em; background: var(--fg); animation: blink 1.1s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+  .art { color: var(--fg); font-size: clamp(6px, 2.3vw, 15px); white-space: pre; overflow: hidden; margin-bottom: 28px; }
 
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin-top: 20px; }
+  /* Terminal lines. */
+  .line { margin: 0; white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
+  .prompt { color: var(--dim); }
+  .prompt b { color: var(--fg); font-weight: normal; }
+  .cmd { color: var(--fg); }
+  .out { color: var(--dim); }
+  .out b { color: var(--fg); font-weight: normal; }
+  .err { color: var(--err); text-shadow: 0 0 6px rgba(255, 107, 90, .4); }
+  .gap { margin-top: 18px; }
+  .echo ~ .echo, .echo ~ .live { margin-top: 10px; }
+  .ls { display: flex; flex-wrap: wrap; gap: 0 2.5em; }
+  .dir { color: var(--fg); }
+
+  /* Live input line: a real <input> sits invisibly on top; we draw the text and block cursor ourselves. */
+  .live { position: relative; }
+  .live input {
+    position: absolute; inset: 0; width: 100%; opacity: 0; border: 0; padding: 0; margin: 0;
+    font-size: 16px; /* avoids iOS zoom-on-focus */ background: transparent; color: transparent; caret-color: transparent;
+  }
+  .cursor { display: inline-block; min-width: .6em; height: 1.2em; vertical-align: -.25em; background: var(--fg); color: var(--bg); text-shadow: none; }
+  .blink .cursor { animation: blink 1.1s steps(1) infinite; }
+  .ghost { color: var(--faint); text-shadow: none; }
+  @keyframes blink { 50% { background: transparent; color: var(--fg); } }
+  .hint {
+    font: inherit; color: var(--faint); background: none; border: 0; padding: 0 0 0 1.5em; cursor: pointer; text-shadow: none;
+  }
+  .hint:hover, .hint:focus-visible { color: var(--fg); outline: none; }
+  .hint kbd { font: inherit; border: 1px dashed currentColor; padding: 0 .35em; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin: 14px 0 6px; }
   /* An ASCII box: dashed edges with + corners. */
   .tile {
     position: relative; display: block; padding: 18px 20px 16px;
-    color: var(--fg); text-decoration: none;
+    color: var(--fg); text-decoration: none; cursor: pointer;
     border: 1px dashed var(--dim);
   }
   .tile::before, .tile::after { content: "+"; }
@@ -64,7 +90,9 @@
   .tile:focus-visible::before, .tile:focus-visible::after, .tile:focus-visible .c1, .tile:focus-visible .c2 { color: var(--fg); }
 
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  footer { margin-top: 56px; color: var(--faint); font-size: 13px; }
+  footer { margin-top: 10px; color: var(--faint); font-size: 13px; }
+
+  @media (prefers-reduced-motion: reduce) { .blink .cursor { animation: none; } }
 </style>
 </head>
 <body>
@@ -83,18 +111,295 @@ ______|______|_____|______|____  |___ |  | ___] |  |
 </pre>
 <h1 class="sr-only">reuter.casa</h1>
 
-<p class="prompt"><b>guest@reuter.casa</b>:~$ ls projects/ <span class="cursor" aria-hidden="true"></span></p>
+<div id="term" role="log" aria-live="polite" aria-label="Terminal"></div>
 
-<nav class="tiles" aria-label="Projects">
-  <a class="tile" href="https://hobbit.reuter.casa">
-    <span class="c1" aria-hidden="true">+</span><span class="c2" aria-hidden="true">+</span>
-    <h2>HOBBIT CUBE</h2>
-    <p>Hobbit-themed Magic cube: card list, drafted decks, and online play.</p>
-    <span class="url">hobbit.reuter.casa</span>
-  </a>
-</nav>
-
-<footer>-- end of listing --</footer>
+<noscript>
+  <p class="line"><span class="prompt"><b>guest@reuter.casa</b>:~$</span> <span class="cmd">ls projects/</span></p>
+  <nav class="tiles" aria-label="Projects">
+    <a class="tile" href="https://hobbit.reuter.casa">
+      <span class="c1" aria-hidden="true">+</span><span class="c2" aria-hidden="true">+</span>
+      <h2>HOBBIT CUBE</h2>
+      <p>Hobbit-themed Magic cube: card list, drafted decks, and online play.</p>
+      <span class="url">hobbit.reuter.casa</span>
+    </a>
+  </nav>
+</noscript>
 </main>
+
+<script>
+(() => {
+  // To add a project, add an entry here (and to the <noscript> list above).
+  const PROJECTS = [
+    {
+      name: "hobbit-cube",
+      title: "HOBBIT CUBE",
+      desc: "Hobbit-themed Magic cube: card list, drafted decks, and online play.",
+      url: "https://hobbit.reuter.casa",
+    },
+  ];
+
+  const HOST = "reuter.casa";
+  const FILES = { "about.txt": "jack reuter's little house on the internet.\nthings i've built live in projects/. have a look around." };
+  const COMMANDS = ["help", "ls", "cd", "open", "cat", "pwd", "whoami", "clear", "history", "echo", "date", "exit", "sudo"];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const term = document.getElementById("term");
+  let cwd = "~";          // "~" or "~/projects"
+  const history = [];
+  let histIdx = 0;
+  let busy = false;
+
+  // ---------- output helpers ----------
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const promptHTML = () => `<b>guest@${HOST}</b>:${cwd}$`;
+  const print = (text, cls = "out") => { const p = el("p", "line " + cls); p.textContent = text; term.insertBefore(p, live); return p; };
+  const printNode = (node) => term.insertBefore(node, live);
+  const echoCmd = (cmd) => {
+    const p = el("p", "line echo");
+    const pr = el("span", "prompt"); pr.innerHTML = promptHTML();
+    p.append(pr, " ", el("span", "cmd", cmd));
+    printNode(p);
+  };
+
+  const tile = (proj) => {
+    const a = el("a", "tile");
+    a.href = proj.url;
+    a.innerHTML = '<span class="c1" aria-hidden="true">+</span><span class="c2" aria-hidden="true">+</span>';
+    a.append(el("h2", null, proj.title), el("p", null, proj.desc), el("span", "url", proj.url.replace(/^https?:\/\//, "")));
+    a.addEventListener("click", (e) => {
+      // Plain clicks run `open <name>` in the terminal first; modified clicks behave like normal links.
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (busy) return;
+      run(`open ${proj.name}`);
+    });
+    return a;
+  };
+
+  const listProjects = () => {
+    const nav = el("nav", "tiles");
+    nav.setAttribute("aria-label", "Projects");
+    PROJECTS.forEach((p) => nav.append(tile(p)));
+    printNode(nav);
+  };
+
+  // ---------- path helpers ----------
+  const norm = (arg) => {
+    // Resolve an argument to "~", "~/projects", "~/projects/<name>", "~/<file>", or null.
+    let a = (arg || "").trim().replace(/\/+$/, "");
+    if (a === "" || a === "." ) return cwd;
+    if (a === "~" || a === "/" || a === "/home/guest") return "~";
+    if (a === "..") return "~";
+    if (a.startsWith("~/")) a = a.slice(2);
+    else if (a.startsWith("./")) a = a.slice(2);
+    else if (cwd === "~/projects" && !a.startsWith("projects")) a = "projects/" + a;
+    if (a.startsWith("../")) a = a.slice(3);
+    if (a === "projects") return "~/projects";
+    if (a.startsWith("projects/")) {
+      const name = a.slice(9);
+      return PROJECTS.some((p) => p.name === name) ? "~/projects/" + name : null;
+    }
+    return FILES[a] ? "~/" + a : null;
+  };
+  const findProject = (arg) => {
+    const a = (arg || "").trim().replace(/\/+$/, "").replace(/^(~\/|\.\/)?(projects\/)?/, "").toLowerCase();
+    return PROJECTS.find((p) => p.name === a || p.title.toLowerCase() === a || p.url.replace(/^https?:\/\//, "") === a);
+  };
+
+  // ---------- commands ----------
+  const cmds = {
+    help() {
+      [
+        ["ls [dir]", "list files"],
+        ["cd <dir>", "change directory"],
+        ["open <project>", "open a project"],
+        ["cat <file>", "print a file"],
+        ["clear", "clear the screen (or ctrl+l)"],
+        ["history", "show past commands"],
+      ].forEach(([c, d]) => {
+        const p = el("p", "line out");
+        p.append(el("b", null, c.padEnd(16)), d);
+        printNode(p);
+      });
+      print("tab completes, ↑/↓ walks history.", "out gap");
+    },
+    ls(args) {
+      const target = norm(args.filter((a) => !a.startsWith("-"))[0]);
+      if (target === "~") {
+        const row = el("p", "line ls");
+        row.append(el("span", "dir", "projects/"), ...Object.keys(FILES).map((f) => el("span", "out", f)));
+        printNode(row);
+      } else if (target === "~/projects") listProjects();
+      else if (target && target.startsWith("~/projects/")) {
+        const proj = findProject(target);
+        print(`${proj.name} -> ${proj.url}`);
+      } else if (target) print(target.slice(2));
+      else print(`ls: ${args[0]}: No such file or directory`, "err");
+    },
+    cd(args) {
+      const target = norm(args[0] || "~");
+      if (target === "~" || target === "~/projects") cwd = target;
+      else if (target && target.startsWith("~/projects/")) print(`cd: ${args[0]}: that's a project, not a directory. try: open ${findProject(target).name}`, "err");
+      else if (target) print(`cd: not a directory: ${args[0]}`, "err");
+      else print(`cd: no such file or directory: ${args[0]}`, "err");
+    },
+    open(args) {
+      if (!args[0]) { print(`usage: open <project>   (e.g. open ${PROJECTS[0].name})`, "err"); return; }
+      const proj = findProject(args[0]);
+      if (!proj) { print(`open: ${args[0]}: no such project. try: ls projects/`, "err"); return; }
+      print(`opening ${proj.url.replace(/^https?:\/\//, "")} ...`);
+      busy = true;
+      setTimeout(() => { location.href = proj.url; busy = false; }, reduced ? 0 : 450);
+    },
+    cat(args) {
+      if (!args[0]) { print("usage: cat <file>", "err"); return; }
+      const target = norm(args[0]);
+      if (target && FILES[target.slice(2)]) FILES[target.slice(2)].split("\n").forEach((l) => print(l));
+      else if (target && target.startsWith("~/projects")) print(`cat: ${args[0]}: Is a directory`, "err");
+      else print(`cat: ${args[0]}: No such file or directory`, "err");
+    },
+    pwd() { print(cwd.replace("~", "/home/guest")); },
+    whoami() { print("guest"); },
+    clear() { [...term.children].forEach((c) => c !== live && c.remove()); },
+    history() { history.forEach((h, i) => print(`${String(i + 1).padStart(4)}  ${h}`)); },
+    echo(args) { print(args.join(" ")); },
+    date() { print(new Date().toString()); },
+    exit() { print("you're already home."); },
+    sudo() { print("guest is not in the sudoers file. this incident will be reported.", "err"); },
+  };
+
+  function exec(line) {
+    const [name, ...args] = line.trim().split(/\s+/);
+    if (!name) return;
+    if (cmds[name]) cmds[name](args);
+    else if (findProject(name)) print(`${name}: command not found. did you mean: open ${findProject(name).name}`, "err");
+    else print(`${name}: command not found. type 'help' for commands.`, "err");
+  }
+
+  // ---------- live input line ----------
+  const live = el("div", "line live blink");
+  const livePrompt = el("span", "prompt");
+  const before = el("span", "cmd");
+  const cursor = el("span", "cursor");
+  const after = el("span", "cmd");
+  const ghost = el("span", "ghost");
+  const hint = el("button", "hint");
+  hint.type = "button";
+  hint.innerHTML = "press <kbd>enter ↵</kbd>";
+  const input = el("input");
+  Object.assign(input, { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: false, enterKeyHint: "go" });
+  input.setAttribute("autocorrect", "off");
+  input.setAttribute("aria-label", "Terminal command");
+  live.append(livePrompt, " ", before, cursor, after, ghost, hint, input);
+  term.append(live);
+
+  let suggestion = "";
+  function render() {
+    livePrompt.innerHTML = promptHTML();
+    const v = input.value;
+    const pos = input.selectionStart ?? v.length;
+    before.textContent = v.slice(0, pos);
+    cursor.textContent = v.slice(pos, pos + 1) || " ";
+    after.textContent = v.slice(pos + 1);
+    ghost.textContent = v === "" ? suggestion : "";
+    hint.hidden = v.trim() === "";
+    // Restart the blink so the cursor stays solid while typing.
+    live.classList.remove("blink"); void live.offsetWidth; live.classList.add("blink");
+  }
+
+  function run(line) {
+    input.value = "";
+    echoCmd(line);
+    if (line.trim()) { history.push(line); }
+    histIdx = history.length;
+    exec(line);
+    suggestion = nextSuggestion(line);
+    render();
+    live.scrollIntoView({ block: "nearest" });
+  }
+
+  function nextSuggestion(last) {
+    if (/^ls\b/.test(last) && cwd === "~/projects" || /^ls\s+.*projects/.test(last)) return `open ${PROJECTS[0].name}`;
+    if (!history.some((h) => /^ls\b.*projects|^cd\s+projects/.test(h))) return "ls projects/";
+    return history.includes("help") ? "" : "help";
+  }
+
+  function complete() {
+    const v = input.value;
+    if (v === "" && suggestion) { input.value = suggestion; return; }
+    const parts = v.split(/\s+/);
+    if (parts.length === 1) {
+      const m = COMMANDS.filter((c) => c.startsWith(parts[0]));
+      if (m.length === 1) input.value = m[0] + " ";
+      else if (m.length > 1) { echoCmd(v); print(m.join("  ")); }
+      return;
+    }
+    const cmd = parts[0], partial = parts[parts.length - 1];
+    let pool;
+    if (cmd === "open") pool = PROJECTS.map((p) => p.name);
+    else if (cmd === "cd") pool = cwd === "~" ? ["projects/"] : ["../"];
+    else if (cwd === "~/projects") pool = PROJECTS.map((p) => p.name).concat("../");
+    else if (partial.startsWith("projects/")) pool = PROJECTS.map((p) => "projects/" + p.name);
+    else pool = ["projects/", ...Object.keys(FILES)];
+    const m = pool.filter((c) => c.startsWith(partial));
+    if (!m.length) return;
+    if (m.length === 1) { parts[parts.length - 1] = m[0]; input.value = parts.join(" ") + (m[0].endsWith("/") ? "" : " "); return; }
+    // Several matches: extend to their common prefix, or list them if that adds nothing.
+    let pre = m[0];
+    m.forEach((s) => { while (!s.startsWith(pre)) pre = pre.slice(0, -1); });
+    if (pre.length > partial.length) { parts[parts.length - 1] = pre; input.value = parts.join(" "); }
+    else { echoCmd(v); print(m.join("  ")); }
+  }
+
+  input.addEventListener("keydown", (e) => {
+    if (busy) { e.preventDefault(); return; }
+    if (e.key === "Enter") { e.preventDefault(); run(input.value); return; }
+    let replaced = true; // did we rewrite the whole line (so the caret should jump to the end)?
+    if (e.key === "Tab") complete();
+    else if (e.key === "ArrowRight" && input.value === "" && suggestion) input.value = suggestion;
+    else if (e.key === "ArrowUp") { if (histIdx > 0) input.value = history[--histIdx]; }
+    else if (e.key === "ArrowDown") { histIdx = Math.min(history.length, histIdx + 1); input.value = history[histIdx] ?? ""; }
+    else if (e.ctrlKey && e.key === "l") cmds.clear();
+    else if (e.ctrlKey && e.key === "c") { echoCmd(input.value + "^C"); input.value = ""; }
+    else if (e.ctrlKey && e.key === "u") input.value = "";
+    else replaced = false;
+    if (replaced) {
+      e.preventDefault();
+      input.setSelectionRange(input.value.length, input.value.length);
+      live.scrollIntoView({ block: "nearest" });
+    }
+    requestAnimationFrame(render); // caret moves (←/→/home/end) land after keydown
+  });
+  input.addEventListener("input", render);
+  input.addEventListener("select", render);
+  document.addEventListener("selectionchange", () => { if (document.activeElement === input) render(); });
+
+  hint.addEventListener("click", (e) => { e.stopPropagation(); run(input.value); input.focus({ preventScroll: true }); });
+  // Click anywhere (that isn't a link or a text selection) to focus the prompt.
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("a, button") || String(getSelection())) return;
+    input.focus({ preventScroll: true });
+  });
+
+  // ---------- boot: type out `ls projects/` and wait for enter ----------
+  const first = "ls projects/";
+  render();
+  input.focus({ preventScroll: true });
+  if (reduced) { input.value = first; render(); return; }
+  let i = 0;
+  busy = true;
+  setTimeout(function type() {
+    input.value = first.slice(0, ++i);
+    render();
+    if (i < first.length) setTimeout(type, 55 + Math.random() * 60);
+    else busy = false;
+  }, 500);
+})();
+</script>
 </body>
 </html>
