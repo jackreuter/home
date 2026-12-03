@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>reuter.casa</title>
+<title>Casa Reuter</title>
 <meta name="description" content="Jack Reuter's projects.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M3 8 8 3l5 5v5H3z' fill='none' stroke='%2333ff66' stroke-width='1.5'/%3E%3C/svg%3E">
 <style>
@@ -32,7 +32,9 @@
   }
   main { max-width: 720px; margin: 0 auto; }
   pre { margin: 0; font: inherit; line-height: 1.15; }
-  .art { color: var(--fg); font-size: clamp(6px, 2.3vw, 15px); white-space: pre; overflow: hidden; margin-bottom: 28px; }
+  .art { position: relative; color: var(--fg); font-size: clamp(6px, 2.3vw, 15px); white-space: pre; overflow: hidden; margin-bottom: 28px; }
+  /* A smoke puff starts just above the chimney (row 4, column 12) and is animated from there. */
+  .puff { position: absolute; left: 12ch; top: calc(3 * 1.15em); will-change: transform, opacity; }
 
   /* Terminal lines. */
   .line { margin: 0; white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
@@ -78,10 +80,10 @@
   .tile::after { top: -.55em; right: -.35em; }
   .tile .c1 { bottom: -.5em; left: -.35em; }
   .tile .c2 { bottom: -.5em; right: -.35em; }
-  .tile h2 { margin: 0 0 6px; font-size: 17px; font-weight: normal; letter-spacing: .04em; }
+  .tile h2 { margin: 0 0 4px; font-size: 17px; font-weight: normal; letter-spacing: .04em; }
   .tile h2::before { content: "> "; color: var(--dim); }
   .tile p { margin: 0 0 10px; color: var(--dim); }
-  .tile .url { color: var(--fg); }
+  .tile .url { color: var(--dim); }
   .tile .url::after { content: " _"; opacity: 0; }
   .tile:hover, .tile:focus-visible { background: var(--fg); color: var(--bg); text-shadow: none; border-style: solid; border-color: var(--fg); outline: none; }
   .tile:hover p, .tile:focus-visible p, .tile:hover h2::before, .tile:focus-visible h2::before, .tile:hover .url, .tile:focus-visible .url { color: var(--bg); }
@@ -97,19 +99,20 @@
 </head>
 <body>
 <main>
-<pre class="art" aria-hidden="true">
-             ( )
-            ( )
+<pre class="art" aria-hidden="true"><span id="smoke">               .  '
+              (  )
+
+            ( )</span>
          ___|_|_________
-        /               \        ____ ____ _  _ ___ ____ ____
-       /                 \       |__/ |___ |  |  |  |___ |__/
-      /___________________\      |  \ |___ |__|  |  |___ |  \
-      | []   .-----.   [] |
-      |      |     |      |      ____ ____ ____ ____
-      | []   |    o|   [] |      |    |__| [__  |__|
-______|______|_____|______|____  |___ |  | ___] |  |
+        /               \        ____ ____ ____ ____
+       /                 \       |    |__| [__  |__|
+      /___________________\      |___ |  | ___] |  |
+      | []   .-----.   [] |<span class="peek">     </span>
+      |      |     |      |<span class="peek">     </span> ____ ____ _  _ ___ ____ ____
+      | []   |    o|   [] |<span class="peek">     </span> |__/ |___ |  |  |  |___ |__/
+______|______|_____|______|____  |  \ |___ |__|  |  |___ |  \
 </pre>
-<h1 class="sr-only">reuter.casa</h1>
+<h1 class="sr-only">Casa Reuter</h1>
 
 <div id="term" role="log" aria-live="polite" aria-label="Terminal"></div>
 
@@ -119,13 +122,11 @@ ______|______|_____|______|____  |___ |  | ___] |  |
     <a class="tile" href="https://hobbit.reuter.casa">
       <span class="c1" aria-hidden="true">+</span><span class="c2" aria-hidden="true">+</span>
       <h2>HOBBIT CUBE</h2>
-      <p>Hobbit-themed magic cube.</p>
       <span class="url">hobbit.reuter.casa</span>
     </a>
     <a class="tile" href="https://bookclub.reuter.casa">
       <span class="c1" aria-hidden="true">+</span><span class="c2" aria-hidden="true">+</span>
       <h2>BOOK CLUB</h2>
-      <p>Pick the next book club book.</p>
       <span class="url">bookclub.reuter.casa</span>
     </a>
   </nav>
@@ -139,13 +140,11 @@ ______|______|_____|______|____  |___ |  | ___] |  |
     {
       name: "hobbit-cube",
       title: "HOBBIT CUBE",
-      desc: "Hobbit-themed magic cube.",
       url: "https://hobbit.reuter.casa",
     },
     {
       name: "book-club",
       title: "BOOK CLUB",
-      desc: "Pick the next book club book.",
       url: "https://bookclub.reuter.casa",
     },
   ];
@@ -182,7 +181,7 @@ ______|______|_____|______|____  |___ |  | ___] |  |
     const a = el("a", "tile");
     a.href = proj.url;
     a.innerHTML = '<span class="c1" aria-hidden="true">+</span><span class="c2" aria-hidden="true">+</span>';
-    a.append(el("h2", null, proj.title), el("p", null, proj.desc), el("span", "url", proj.url.replace(/^https?:\/\//, "")));
+    a.append(el("h2", null, proj.title), el("span", "url", proj.url.replace(/^https?:\/\//, "")));
     a.addEventListener("click", (e) => {
       // Plain clicks run `open <name>` in the terminal first; modified clicks behave like normal links.
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -397,6 +396,62 @@ ______|______|_____|______|____  |___ |  | ___] |  |
     if (e.target.closest("a, button") || String(getSelection())) return;
     input.focus({ preventScroll: true });
   });
+
+  // ---------- chimney smoke: ASCII puffs that glide up, drift right, grow, and fade ----------
+  if (!reduced) {
+    const art = document.querySelector(".art");
+    const smoke = document.getElementById("smoke");
+    smoke.textContent = "\n\n\n"; // keep the 4 rows of space; puffs float over them
+    const LINE = 1.15; // .art line-height, in em
+    // Each puff changes shape as it rises.
+    const SHAPES = [["()", "( )", "(  )", ". '"], ["( )", "(  )", "(   )", "' ."]];
+    const puff = () => {
+      const p = document.createElement("span");
+      p.className = "puff";
+      const shapes = SHAPES[Math.random() < 0.5 ? 0 : 1];
+      p.textContent = shapes[0];
+      art.append(p);
+      const dur = 3600 + Math.random() * 1200;
+      const dx = 2 + Math.random() * 3, wob = (Math.random() - 0.5) * 1.2;
+      p.animate([
+        { transform: "translate(0, 0)", opacity: 0 },
+        { transform: `translate(${wob * 0.3}ch, ${-0.5 * LINE}em)`, opacity: 1, offset: 0.12 },
+        { transform: `translate(${dx * 0.45 + wob}ch, ${-1.8 * LINE}em)`, opacity: 0.85, offset: 0.5 },
+        { transform: `translate(${dx}ch, ${-3.6 * LINE}em)`, opacity: 0 },
+      ], { duration: dur, easing: "linear" }).finished.then(() => p.remove());
+      shapes.slice(1).forEach((t, i) => setTimeout(() => { p.textContent = t; }, (dur * (i + 1)) / 4));
+    };
+    for (let i = 0; i < 4; i++) setTimeout(puff, i * 250); // so the page doesn't start smokeless
+    (function loop() { puff(); setTimeout(loop, 650 + Math.random() * 500); })();
+  }
+
+  // ---------- a little guy who peeks out from the right side of the house now and then ----------
+  if (!reduced) {
+    const cells = [...document.querySelectorAll(".peek")]; // 3 rows, 5 columns each, right of the wall
+    const F = {
+      hide:  ["", "", ""],
+      edge:  ["_", "')", "'"],
+      out:   ["__", "o.o)", "--'"],
+      look:  ["__", "o o)", "--'"],
+      blink: ["__", "-.-)", "--'"],
+      happy: ["__", "^.^)", "--'"],
+      wave1: ["__", "^.^)/", "--'"],
+      wave2: ["__", "^.^)\\", "--'"],
+    };
+    const show = (f) => cells.forEach((c, i) => { c.textContent = f[i].padEnd(5); });
+    const ROUTINES = [
+      [["edge", 500], ["out", 1400], ["blink", 150], ["out", 900], ["edge", 300]],
+      [["edge", 700], ["edge", 300], ["out", 600], ["look", 900], ["out", 700], ["edge", 250]],
+      [["edge", 400], ["out", 700], ["happy", 400], ["wave1", 300], ["wave2", 300], ["wave1", 300], ["wave2", 300], ["happy", 500], ["edge", 250]],
+    ];
+    const play = (steps) => {
+      if (!steps.length) { show(F.hide); setTimeout(() => play(ROUTINES[Math.floor(Math.random() * ROUTINES.length)].slice()), 7000 + Math.random() * 9000); return; }
+      const [name, ms] = steps.shift();
+      show(F[name]);
+      setTimeout(() => play(steps), ms);
+    };
+    setTimeout(() => play(ROUTINES[0].slice()), 4000);
+  }
 
   // ---------- boot: type out `ls projects/` and wait for enter ----------
   const first = "ls projects/";
