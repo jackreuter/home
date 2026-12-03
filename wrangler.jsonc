@@ -1,0 +1,9 @@
+{
+  // reuter.casa homepage: a static site (public/) served by Cloudflare, no server code.
+  // Pushing to main deploys it (Cloudflare Workers Builds, deploy command `npx wrangler deploy`).
+  "name": "reuter-casa-home",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "reuter.casa", "custom_domain": true }],
+  "workers_dev": true
+}
