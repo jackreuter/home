@@ -32,9 +32,7 @@
   }
   main { max-width: 720px; margin: 0 auto; }
   pre { margin: 0; font: inherit; line-height: 1.15; }
-  .art { position: relative; color: var(--fg); font-size: clamp(6px, 2.3vw, 15px); white-space: pre; overflow: hidden; margin-bottom: 28px; }
-  /* A smoke puff starts just above the chimney (row 4, column 12) and is animated from there. */
-  .puff { position: absolute; left: 12ch; top: calc(3 * 1.15em); will-change: transform, opacity; }
+  .art { color: var(--fg); font-size: clamp(6px, 2.3vw, 15px); white-space: pre; overflow: hidden; margin-bottom: 28px; }
 
   /* Terminal lines. */
   .line { margin: 0; white-space: pre-wrap; word-break: break-word; min-height: 1.5em; }
@@ -397,32 +395,38 @@ ______|______|_____|______|____  |  \ |___ |__|  |  |___ |  \
     input.focus({ preventScroll: true });
   });
 
-  // ---------- chimney smoke: ASCII puffs that glide up, drift right, grow, and fade ----------
+  // ---------- chimney smoke: ASCII puffs that step up the character grid, each on its own clock ----------
   if (!reduced) {
-    const art = document.querySelector(".art");
     const smoke = document.getElementById("smoke");
-    smoke.textContent = "\n\n\n"; // keep the 4 rows of space; puffs float over them
-    const LINE = 1.15; // .art line-height, in em
-    // Each puff changes shape as it rises.
+    const ROWS = 4, COLS = 30, CHIMNEY = 12;
+    // Each puff changes shape as it rises (one shape per row).
     const SHAPES = [["()", "( )", "(  )", ". '"], ["( )", "(  )", "(   )", "' ."]];
-    const puff = () => {
-      const p = document.createElement("span");
-      p.className = "puff";
-      const shapes = SHAPES[Math.random() < 0.5 ? 0 : 1];
-      p.textContent = shapes[0];
-      art.append(p);
-      const dur = 3600 + Math.random() * 1200;
-      const dx = 2 + Math.random() * 3, wob = (Math.random() - 0.5) * 1.2;
-      p.animate([
-        { transform: "translate(0, 0)", opacity: 0 },
-        { transform: `translate(${wob * 0.3}ch, ${-0.5 * LINE}em)`, opacity: 1, offset: 0.12 },
-        { transform: `translate(${dx * 0.45 + wob}ch, ${-1.8 * LINE}em)`, opacity: 0.85, offset: 0.5 },
-        { transform: `translate(${dx}ch, ${-3.6 * LINE}em)`, opacity: 0 },
-      ], { duration: dur, easing: "linear" }).finished.then(() => p.remove());
-      shapes.slice(1).forEach((t, i) => setTimeout(() => { p.textContent = t; }, (dur * (i + 1)) / 4));
+    let puffs = [];
+    const STEP = 0.09; // seconds per frame
+    const spawn = () => puffs.push({
+      y: 0, x: CHIMNEY,
+      vy: 1.5 + Math.random() * 0.8,   // rows per second
+      vx: 0.3 + Math.random() * 0.8,   // columns per second (drifts right)
+      shapes: SHAPES[Math.random() < 0.5 ? 0 : 1],
+    });
+    const draw = () => {
+      const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(" "));
+      puffs.forEach((p) => {
+        const row = Math.floor(p.y), col = Math.round(p.x);
+        [...p.shapes[row]].forEach((ch, i) => { if (ch !== " " && col + i < COLS) grid[ROWS - 1 - row][col + i] = ch; });
+      });
+      smoke.textContent = grid.map((r) => r.join("").trimEnd()).join("\n");
     };
-    for (let i = 0; i < 4; i++) setTimeout(puff, i * 250); // so the page doesn't start smokeless
-    (function loop() { puff(); setTimeout(loop, 650 + Math.random() * 500); })();
+    const tick = () => {
+      puffs.forEach((p) => { p.y += p.vy * STEP; p.x += p.vx * STEP; });
+      puffs = puffs.filter((p) => p.y < ROWS);
+      draw();
+    };
+    // Pre-run ~2.5s so the page doesn't open on an empty chimney.
+    for (let t = 0; t < 28; t++) { if (t % 8 === 0) spawn(); tick(); }
+    // Snap updates to a coarse clock so motion stays steppy, not smooth.
+    setInterval(tick, STEP * 1000);
+    (function loop() { spawn(); setTimeout(loop, 550 + Math.random() * 600); })();
   }
 
   // ---------- a little guy who peeks out from the right side of the house now and then ----------
